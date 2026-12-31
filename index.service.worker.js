@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798674157|4996864';
+const CACHE_VERSION = '1798701844|2902471';
 /** @type {string} */
 const CACHE_PREFIX = 'Jesus-Spiel Stil-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
