@@ -110,9 +110,19 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+<script>
+// Handy und Tablet: höchstens 2-fache Schärfe und etwa 2,6 Millionen Bildpunkte
+(function () {
+	var ua = navigator.userAgent;
+	if (!(/iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))) return;
+	var echt = window.devicePixelRatio || 1;
+	var grenze = Math.max(1.25, Math.min(2, Math.sqrt(2.6e6 / (screen.width * screen.height))));
+	try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: function () { return Math.min(echt, grenze); } }); } catch (e) { }
+}());
+</script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":64770520,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":67484020,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -200,7 +210,26 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		// Liegt eine neue Fassung bereit? Dann erst übernehmen und neu laden, bevor die große Datei startet.
+		let jesusLaeuft = false;
+		const jesusNeu = async () => {
+			if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+			const r = await navigator.serviceWorker.getRegistration();
+			if (!r) return;
+			await r.update();
+			const neu = r.installing || r.waiting;
+			if (!neu) return;
+			if (Date.now() - Number(sessionStorage.getItem('jesusNeu') || 0) < 60000) return; // nie im Kreis laden
+			if (neu.state === 'installing') {
+				await new Promise((fertig) => neu.addEventListener('statechange', fertig, { once: true }));
+			}
+			if (jesusLaeuft || neu.state !== 'installed') return;
+			sessionStorage.setItem('jesusNeu', String(Date.now()));
+			navigator.serviceWorker.addEventListener('controllerchange', () => { if (!jesusLaeuft) location.reload(); }, { once: true });
+			neu.postMessage('claim');
+			await new Promise((weiter) => setTimeout(weiter, 5000));
+		};
+		const jesusStart = () => { jesusLaeuft = true; return engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
@@ -210,7 +239,8 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		}); };
+		Promise.race([jesusNeu().catch(() => { }), new Promise((weiter) => setTimeout(weiter, 6000))]).then(jesusStart).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
